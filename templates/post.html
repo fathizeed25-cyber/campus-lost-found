@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Post a found item{% endblock %}
+{% block content %}
+<h1>Post a found item</h1>
+<form method="post" enctype="multipart/form-data">
+  <label>Description
+    <textarea name="description" rows="3" maxlength="500" required placeholder="Black wallet with a red sticker"></textarea>
+    <small>Everyone can see this. Leave out the detail you ask about below.</small>
+  </label>
+  <label>Photo (optional)
+    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic">
+    <small>Sent to Gemini to get keywords. This app does not keep it. 10 MB at most. No real names, IDs or cards.</small>
+  </label>
+  <label>Campus area
+    <select name="area" required>
+      <option value="">Choose an area</option>
+      {% for area in areas %}<option>{{ area }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Date found <input type="date" name="date_found" value="{{ today }}" max="{{ today }}" required></label>
+  <h2>Private part</h2>
+  <label>Secret question
+    <input name="question" maxlength="500" required placeholder="What is in the coin pocket?">
+    <small>Shown to anyone who starts a claim.</small>
+  </label>
+  <label>Secret answer
+    <input name="answer" maxlength="500" required autocomplete="off">
+    <small>Only you see this.</small>
+  </label>
+  <label>Collection details
+    <textarea name="collection" rows="2" maxlength="500" required placeholder="Library front desk, ask for Sam"></textarea>
+    <small>Shown to the owner only after you approve the claim.</small>
+  </label>
+  <button>Post item</button>
+</form>
+{% endblock %}

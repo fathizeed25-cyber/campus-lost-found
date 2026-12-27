@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Lost or found something on campus?</h1>
+<p>Finders post items. Owners search, then show the item is theirs by answering a secret question.</p>
+<p class="actions">
+  <a class="button" href="{{ url_for('search') }}">I lost something</a>
+  <a class="button secondary" href="{{ url_for('post_item') }}">I found something</a>
+</p>
+{% endblock %}

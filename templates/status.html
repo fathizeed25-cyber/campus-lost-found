@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Your claim{% endblock %}
+{% block content %}
+<h1>Your claim</h1>
+<p><strong>{{ claim.description }}</strong></p>
+{% if claim.status == "approved" %}
+<section class="card good"><h2>Approved</h2><p>Collect it here: {{ claim.collection }}</p></section>
+{% elif claim.status == "rejected" %}
+<p class="notice">The finder did not approve this claim.</p>
+{% else %}
+<p class="notice">Waiting for the finder. Save this private link and reload it later:<br>
+  <a href="{{ request.url }}">{{ request.url }}</a></p>
+{% endif %}
+{% endblock %}

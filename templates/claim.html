@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Claim an item{% endblock %}
+{% block content %}
+<h1>Claim this item</h1>
+<section class="card">
+  <p><strong>{{ item.description }}</strong></p>
+  <p>{{ item.area }}, found {{ item.date_found }}</p>
+</section>
+<form method="post">
+  <label>{{ item.question }}
+    <input name="answer" maxlength="500" required autocomplete="off">
+    <small>The finder reads your answer and decides.</small>
+  </label>
+  <button>Send claim</button>
+</form>
+{% endblock %}

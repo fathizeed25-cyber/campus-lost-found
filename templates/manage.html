@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Manage your found item{% endblock %}
+{% block content %}
+<h1>Your found item</h1>
+<p class="notice">Save this private link. It is the only way back to this page:<br>
+  <a href="{{ request.url }}">{{ request.url }}</a></p>
+<section class="card">
+  <p><strong>{{ item.description }}</strong></p>
+  <p>{{ item.area }}, found {{ item.date_found }}</p>
+  {% if item.keywords %}<p>Keywords from the photo: {{ item.keywords }}</p>{% endif %}
+  <p>Your question: {{ item.question }}<br>Correct answer: <strong>{{ item.answer }}</strong></p>
+  <p>Collection details: {{ item.collection }}</p>
+</section>
+<h2>Claims</h2>
+{% for claim in claims %}
+<section class="card">
+  <p>Their answer: <strong>{{ claim.answer }}</strong></p>
+  {% if claim.status == "pending" %}
+  <form method="post" class="actions" action="{{ url_for('decide_claim', token=item.finder_token, claim_id=claim.id) }}">
+    <button name="decision" value="approved">Approve</button>
+    <button name="decision" value="rejected" class="secondary">Reject</button>
+  </form>
+  {% else %}<p>This claim was {{ claim.status }}.</p>{% endif %}
+</section>
+{% else %}
+<p>No claims yet. Reload this page to check again.</p>
+{% endfor %}
+{% endblock %}

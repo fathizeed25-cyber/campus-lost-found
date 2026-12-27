@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Find a lost item{% endblock %}
+{% block content %}
+<h1>Find a lost item</h1>
+<form method="get">
+  <label>What did you lose?
+    <textarea name="description" rows="2" maxlength="500" required placeholder="Dark billfold, small red label">{{ request.args.description }}</textarea>
+  </label>
+  <label>Campus area
+    <select name="area" required>
+      <option value="">Choose an area</option>
+      {% for area in areas %}<option {{ "selected" if area == request.args.area }}>{{ area }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Date lost <input type="date" name="date_lost" value="{{ request.args.date_lost or today }}" max="{{ today }}" required></label>
+  <button>Search</button>
+</form>
+{% if matches is not none %}
+<h2>Likely matches</h2>
+{% if problem %}<p class="notice">AI matching is off: {{ problem }}. These results use simple word matching.</p>{% endif %}
+{% for item in matches %}
+<section class="card">
+  <p><strong>{{ item.description }}</strong></p>
+  {% if item.keywords %}<p>From the photo: {{ item.keywords }}</p>{% endif %}
+  <p>{{ item.area }}, found {{ item.date_found }}</p>
+  <p>Why: {{ item.reason }}</p>
+  <a class="button" href="{{ url_for('claim', item_id=item.id) }}">This is mine</a>
+</section>
+{% else %}
+<p>No match in this area since that date. Try another area or an earlier date.</p>
+{% endfor %}
+{% if usage %}<p><small>Ranked by Gemini. Tokens used: {{ usage.input }} in, {{ usage.output }} out.</small></p>{% endif %}
+{% endif %}
+{% endblock %}
