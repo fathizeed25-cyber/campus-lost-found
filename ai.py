@@ -1,4 +1,4 @@
-"""The two jobs we give Gemini, and what we do when Gemini is not available."""
+"""The jobs we give Gemini, and what we do when Gemini is not available."""
 import base64
 import json
 import os
@@ -10,6 +10,9 @@ from google.genai import types
 MODEL = "gemini-3.5-flash-lite"  # the one place to change the model
 PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 MAX_MATCHES = 3
+EMBED_MODEL = "gemini-embedding-2"
+EMBED_SIZE = 768
+EMBED_BATCH = 100  # most texts sent in one embedding request
 
 
 class AIUnavailable(Exception):
@@ -141,6 +144,46 @@ def rank_with_gemini(lost_description, items):
     return matches[:MAX_MATCHES], usage
 
 
+# ---------- Job 3: embeddings for retrieval ----------
+
+def embed(texts):
+    """Return one vector for each text, in the same order (EMBED_BATCH at most)."""
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise AIUnavailable("no API key is set")
+    try:
+        client = make_client(key)
+        reply = client.models.embed_content(
+            model=EMBED_MODEL,
+            # One Content per text: plain strings would be merged into one vector.
+            contents=[types.Content(parts=[types.Part(text=text)]) for text in texts],
+            config=types.EmbedContentConfig(output_dimensionality=EMBED_SIZE),
+        )
+        vectors = [list(embedding.values) for embedding in reply.embeddings]
+        if len(vectors) != len(texts) or not all(vectors):
+            raise ValueError("wrong number of vectors")
+    except Exception as error:
+        # As in ask_gemini: pass on the kind of error, never its text.
+        if getattr(error, "code", None) == 429:
+            raise AIUnavailable("the free-tier rate limit was reached") from None
+        raise AIUnavailable(f"the call failed ({type(error).__name__})") from None
+    return vectors
+
+
+# The text before each value is how gemini-embedding-2 is told what the text is for.
+
+def query_text(lost_description):
+    return f"task: search result | query: {lost_description}"
+
+
+def item_text(item):
+    """Only public text is embedded."""
+    text = item["description"]
+    if item["keywords"]:
+        text += f". Seen in the photo: {item['keywords']}"
+    return f"title: none | text: {text}"
+
+
 # ---------- Fallback: simple word matching ----------
 
 IGNORED_WORDS = {"a", "an", "and", "the", "with", "my", "of", "on", "in", "it", "has", "is", "i"}
@@ -161,3 +204,9 @@ def rank_with_words(lost_description, items):
             scored.append((len(shared), item["id"], "Shared words: " + ", ".join(sorted(shared))))
     scored.sort(key=lambda row: -row[0])
     return [(item_id, reason) for _, item_id, reason in scored[:MAX_MATCHES]]
+
+
+def order_by_words(lost_description, items):
+    """All items, most shared words first. Used when embeddings are unavailable."""
+    wanted = words(lost_description)
+    return sorted(items, key=lambda item: -len(wanted & words(item["description"] + " " + item["keywords"])))
