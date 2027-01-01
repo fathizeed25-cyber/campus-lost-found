@@ -1,4 +1,5 @@
 """Everything that touches the SQLite database."""
+import json
 import secrets
 import sqlite3
 from contextlib import closing
@@ -23,6 +24,12 @@ CREATE TABLE IF NOT EXISTS claims (
     answer TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',   -- pending, approved or rejected
     owner_token TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS item_vectors (
+    item_id INTEGER NOT NULL REFERENCES items(id),
+    model TEXT NOT NULL,
+    vector TEXT NOT NULL,         -- the embedding of the public text, as JSON
+    PRIMARY KEY (item_id, model)
 );
 """
 
@@ -59,8 +66,10 @@ def add_item(description, keywords, area, date_found, question, answer, collecti
     return token
 
 
-def find_candidates(area, date_lost):
+def find_candidates(area, date_lost, limit=50):
     """Items from the same area, found on or after the day the owner lost theirs.
+
+    limit=None returns all of them, for ranking by similarity.
 
     Only public columns are selected, so the secret answer and collection
     details cannot reach the AI or the results page.
@@ -68,9 +77,23 @@ def find_candidates(area, date_lost):
     return query(
         "SELECT id, description, keywords, area, date_found FROM items"
         f" WHERE area = ? AND date_found >= ? AND {NOT_RETURNED}"
-        " ORDER BY date_found LIMIT 50",
-        (area, date_lost),
+        " ORDER BY date_found, id LIMIT ?",
+        (area, date_lost, -1 if limit is None else limit),  # SQLite: -1 is no limit
     )
+
+
+def get_vectors(model):
+    """Saved embeddings as {item id: vector}."""
+    rows = query("SELECT item_id, vector FROM item_vectors WHERE model = ?", (model,))
+    return {row["item_id"]: json.loads(row["vector"]) for row in rows}
+
+
+def save_vectors(model, vectors):
+    with closing(sqlite3.connect(DB_PATH)) as con, con:
+        con.executemany(
+            "INSERT OR REPLACE INTO item_vectors (item_id, model, vector) VALUES (?, ?, ?)",
+            [(item_id, model, json.dumps(vector)) for item_id, vector in vectors.items()],
+        )
 
 
 def get_open_item(item_id):
